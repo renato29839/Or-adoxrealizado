@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Orçado vs Realizado — Análise de Compras</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #f0ede8;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text2: #6b6a65;
+    --text3: #9b9a95;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --blue: #185FA5;
+    --blue-bg: #E6F1FB;
+    --green: #3B6D11;
+    --green-bg: #EAF3DE;
+    --red: #A32D2D;
+    --red-bg: #FCEBEB;
+    --amber: #854F0B;
+    --amber-bg: #FAEEDA;
+    --shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+
+  [data-theme="dark"] {
+    --bg: #1a1a18;
+    --surface: #252523;
+    --surface2: #2e2e2b;
+    --border: rgba(255,255,255,0.1);
+    --border2: rgba(255,255,255,0.18);
+    --text: #f0ede8;
+    --text2: #a8a7a2;
+    --text3: #6b6a65;
+    --blue-bg: #0c3d6e;
+    --green-bg: #1e3d08;
+    --red-bg: #4a1515;
+    --amber-bg: #4a2c08;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    box-shadow: var(--shadow);
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--blue); display: flex; align-items: center;
+    justify-content: center; color: #fff; font-weight: 700; font-size: 14px;
+  }
+  .topbar h1 { font-size: 15px; font-weight: 600; color: var(--text); }
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; padding: 7px 14px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: var(--surface); color: var(--text);
+    cursor: pointer; transition: background 0.15s;
+    font-family: inherit;
+  }
+  .btn:hover { background: var(--surface2); }
+  .btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .btn-primary:hover { background: #0C447C; border-color: #0C447C; }
+  .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+  .btn-green:hover { background: #27500A; }
+  .btn-sm { font-size: 12px; padding: 5px 10px; }
+
+  /* ── MAIN ── */
+  .main { max-width: 1280px; margin: 0 auto; padding: 2rem; }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 10px; margin-bottom: 1.5rem;
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 6px; }
+  .ctrl-label { font-size: 12px; color: var(--text2); }
+  select, input[type="text"], input[type="number"] {
+    font-size: 13px; padding: 7px 10px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: var(--surface); color: var(--text);
+    font-family: inherit; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--blue); }
+
+  /* ── TABS ── */
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 1.5rem; }
+  .tab {
+    font-size: 13px; padding: 6px 14px; border-radius: var(--radius);
+    border: 0.5px solid var(--border); background: transparent;
+    color: var(--text2); cursor: pointer; font-family: inherit;
+    transition: all 0.15s;
+  }
+  .tab:hover { background: var(--surface2); }
+  .tab.active {
+    background: var(--surface2); color: var(--text);
+    font-weight: 600; border-color: var(--border2);
+  }
+
+  /* ── KPIs ── */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+  .kpi { background: var(--surface2); border-radius: var(--radius); padding: 14px 16px; }
+  .kpi-label { font-size: 11px; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-value { font-size: 20px; font-weight: 600; color: var(--text); }
+  .kpi-value.danger { color: var(--red); }
+  .kpi-value.success { color: var(--green); }
+  .kpi-value.warn { color: var(--amber); }
+  .kpi-sub { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+  /* ── CHARTS ── */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  @media (max-width: 640px) { .charts-row { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.25rem;
+  }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  /* ── HISTORICAL CHART ── */
+  .hist-card {
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.5rem;
+  }
+
+  /* ── LEGEND ── */
+  .legend-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; font-size: 12px; color: var(--text2); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+  /* ── TABLE ── */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.04em; }
+  .table-wrap {
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 1.5rem;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 640px; }
+  th {
+    background: var(--surface2); font-weight: 600; font-size: 11px;
+    color: var(--text2); text-align: left; padding: 10px 14px;
+    border-bottom: 0.5px solid var(--border); white-space: nowrap;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  td { padding: 10px 14px; border-bottom: 0.5px solid var(--border); color: var(--text); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .pill {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 3px 9px; border-radius: 20px; white-space: nowrap;
+  }
+  .pill-ok  { background: var(--green-bg); color: var(--green); }
+  .pill-over{ background: var(--red-bg);   color: var(--red); }
+  .pill-warn{ background: var(--amber-bg); color: var(--amber); }
+  .bar-bg { background: var(--surface2); border-radius: 4px; height: 8px; overflow: hidden; width: 120px; }
+  .bar-fill { height: 8px; border-radius: 4px; transition: width 0.4s ease; }
+  .del-btn {
+    font-size: 11px; color: var(--red); background: none; border: none;
+    cursor: pointer; padding: 3px 7px; border-radius: 4px; font-family: inherit;
+  }
+  .del-btn:hover { background: var(--red-bg); }
+
+  /* ── MODAL ── */
+  .modal-bg {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: var(--radius-lg);
+    border: 0.5px solid var(--border2); padding: 1.5rem;
+    width: 380px; max-width: 95vw; max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+  }
+  .modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 1.25rem; }
+  .form-row { margin-bottom: 14px; }
+  .form-row label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 5px; font-weight: 500; }
+  .form-row input, .form-row select { width: 100%; }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.25rem; }
+  .form-divider { border: none; border-top: 0.5px solid var(--border); margin: 16px 0; }
+
+  /* ── IMPORT MODAL ── */
+  .drop-area {
+    border: 1.5px dashed var(--border2); border-radius: var(--radius);
+    padding: 2rem 1rem; text-align: center; cursor: pointer;
+    color: var(--text2); font-size: 13px; transition: border-color 0.15s;
+  }
+  .drop-area:hover, .drop-area.drag { border-color: var(--blue); color: var(--blue); }
+  .drop-area input[type="file"] { display: none; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    background: var(--text); color: var(--bg);
+    padding: 10px 18px; border-radius: var(--radius);
+    font-size: 13px; z-index: 300;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    box-shadow: var(--shadow);
+  }
+  #toast.show { opacity: 1; }
+
+  /* ── EMPTY STATE ── */
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--text3); }
+  .empty-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 480px) {
+    .main { padding: 1rem; }
+    .topbar { padding: 0 1rem; }
+    .topbar h1 { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-icon">OV</div>
+    <h1>Orçado vs Realizado</h1>
+  </div>
+  <div class="topbar-right">
+    <button class="btn btn-sm" onclick="toggleTheme()" id="themeBtn">🌙 Escuro</button>
+    <button class="btn btn-sm" onclick="openImport()">📥 Importar</button>
+    <button class="btn btn-sm btn-green" onclick="exportXLSX()">📊 Exportar Excel</button>
+    <button class="btn btn-sm btn-primary" onclick="openModal()">+ Lançamento</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Ano:</span>
+      <select id="yearSel" onchange="render()">
+        <option value="2024">2024</option>
+        <option value="2025" selected>2025</option>
+        <option value="2026">2026</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Mês:</span>
+      <select id="monthSel" onchange="render()">
+        <option value="-1">Todos os meses</option>
+        <option value="0">Janeiro</option><option value="1">Fevereiro</option>
+        <option value="2">Março</option><option value="3" selected>Abril</option>
+        <option value="4">Maio</option><option value="5">Junho</option>
+        <option value="6">Julho</option><option value="7">Agosto</option>
+        <option value="8">Setembro</option><option value="9">Outubro</option>
+        <option value="10">Novembro</option><option value="11">Dezembro</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Buscar setor:</span>
+      <input type="text" id="searchInput" placeholder="Filtrar..." oninput="render()" style="width:140px" />
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs" id="tabsEl"></div>
+
+  <!-- KPIs -->
+  <div class="kpis" id="kpisEl"></div>
+
+  <!-- CHARTS -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-title">Orçado vs Realizado por setor</div>
+      <div class="legend-row">
+        <span><span class="leg-dot" style="background:#185FA5"></span>Orçado</span>
+        <span><span class="leg-dot" style="background:#D4537E"></span>Realizado</span>
+      </div>
+      <div style="position:relative;height:260px;"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Distribuição do realizado</div>
+      <div class="legend-row" id="pieLegend"></div>
+      <div style="position:relative;height:260px;"><canvas id="pieChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- HISTÓRICO MENSAL -->
+  <div class="hist-card">
+    <div class="chart-title">Histórico mensal — <span id="histLabel">todos os setores</span></div>
+    <div class="legend-row">
+      <span><span class="leg-dot" style="background:#185FA5"></span>Orçado</span>
+      <span><span class="leg-dot" style="background:#D4537E"></span>Realizado</span>
+      <span><span class="leg-dot" style="background:#1D9E75;height:2px;width:16px;border-radius:0;display:inline-block;vertical-align:middle"></span>Acumulado realizado</span>
+    </div>
+    <div style="position:relative;height:220px;"><canvas id="histChart"></canvas></div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="section-header">
+    <div class="section-title">Detalhamento por setor</div>
+    <div style="display:flex;gap:8px;">
+      <select id="sortSel" onchange="render()" class="btn btn-sm" style="cursor:pointer;">
+        <option value="setor">Ordenar: Setor A-Z</option>
+        <option value="orcado_desc">Maior orçado</option>
+        <option value="real_desc">Maior realizado</option>
+        <option value="var_desc">Maior estouro</option>
+        <option value="pct_desc">Maior % utilizado</option>
+      </select>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Setor</th>
+          <th>Orçado</th>
+          <th>Realizado</th>
+          <th>Variação R$</th>
+          <th>% Utilizado</th>
+          <th>Progresso</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- TOTALS ROW -->
+  <div id="totalsRow" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:2rem;"></div>
+
+</div><!-- /main -->
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- MODAL: NOVO LANÇAMENTO -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3>Novo lançamento</h3>
+    <div class="form-row">
+      <label>Setor existente</label>
+      <select id="fSetor"><option value="">— selecione —</option></select>
+    </div>
+    <div class="form-row">
+      <label>Ou crie um novo setor</label>
+      <input type="text" id="fSetorNovo" placeholder="Ex: Logística" />
+    </div>
+    <hr class="form-divider" />
+    <div class="form-row">
+      <label>Tipo</label>
+      <select id="fTipo">
+        <option value="orcado">Orçado</option>
+        <option value="realizado">Realizado</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Valor (R$)</label>
+      <input type="number" id="fValor" placeholder="0,00" min="0" step="0.01" />
+    </div>
+    <div class="form-row">
+      <label>Mês</label>
+      <select id="fMes">
+        <option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option>
+        <option value="3" selected>Abril</option><option value="4">Maio</option><option value="5">Junho</option>
+        <option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option>
+        <option value="9">Outubro</option><option value="10">Novembro</option><option value="11">Dezembro</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Ano</label>
+      <select id="fAno">
+        <option value="2024">2024</option>
+        <option value="2025" selected>2025</option>
+        <option value="2026">2026</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Descrição (opcional)</label>
+      <input type="text" id="fDesc" placeholder="Ex: Renovação de licenças" />
+    </div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveEntry()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: IMPORTAR -->
+<div class="modal-bg" id="importBg">
+  <div class="modal">
+    <h3>Importar dados</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:1rem;">
+      Importe um arquivo <strong>.xlsx</strong> ou <strong>.csv</strong> com as colunas:<br/>
+      <code style="background:var(--surface2);padding:2px 6px;border-radius:4px;font-size:12px;">setor, tipo, valor, mes, ano, descricao</code>
+    </p>
+    <div class="drop-area" id="dropArea" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept=".xlsx,.csv" onchange="handleFile(event)" />
+      <div style="font-size:2rem;margin-bottom:8px;">📂</div>
+      Clique ou arraste o arquivo aqui<br/>
+      <span style="font-size:11px;color:var(--text3)">.xlsx ou .csv</span>
+    </div>
+    <div id="importStatus" style="margin-top:12px;font-size:13px;color:var(--text2);"></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeImport()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const COLORS = ['#185FA5','#D4537E','#1D9E75','#EF9F27','#7F77DD','#E24B4A','#639922','#BA7517','#5DCAA5','#F09595'];
+
+let data = [
+  // Abril 2025
+  {setor:'TI',         tipo:'orcado',    valor:45000, mes:3, ano:2025, desc:''},
+  {setor:'TI',         tipo:'realizado', valor:51200, mes:3, ano:2025, desc:'Servidores extras'},
+  {setor:'RH',         tipo:'orcado',    valor:22000, mes:3, ano:2025, desc:''},
+  {setor:'RH',         tipo:'realizado', valor:19800, mes:3, ano:2025, desc:''},
+  {setor:'Manutenção', tipo:'orcado',    valor:38000, mes:3, ano:2025, desc:''},
+  {setor:'Manutenção', tipo:'realizado', valor:37500, mes:3, ano:2025, desc:''},
+  {setor:'Marketing',  tipo:'orcado',    valor:60000, mes:3, ano:2025, desc:''},
+  {setor:'Marketing',  tipo:'realizado', valor:72300, mes:3, ano:2025, desc:'Campanha digital'},
+  {setor:'Operações',  tipo:'orcado',    valor:95000, mes:3, ano:2025, desc:''},
+  {setor:'Operações',  tipo:'realizado', valor:88400, mes:3, ano:2025, desc:''},
+  // Março 2025
+  {setor:'TI',         tipo:'orcado',    valor:42000, mes:2, ano:2025, desc:''},
+  {setor:'TI',         tipo:'realizado', valor:40100, mes:2, ano:2025, desc:''},
+  {setor:'Marketing',  tipo:'orcado',    valor:55000, mes:2, ano:2025, desc:''},
+  {setor:'Marketing',  tipo:'realizado', valor:58900, mes:2, ano:2025, desc:''},
+  {setor:'RH',         tipo:'orcado',    valor:20000, mes:2, ano:2025, desc:''},
+  {setor:'RH',         tipo:'realizado', valor:21000, mes:2, ano:2025, desc:''},
+  {setor:'Operações',  tipo:'orcado',    valor:90000, mes:2, ano:2025, desc:''},
+  {setor:'Operações',  tipo:'realizado', valor:85000, mes:2, ano:2025, desc:''},
+  // Fevereiro 2025
+  {setor:'TI',         tipo:'orcado',    valor:40000, mes:1, ano:2025, desc:''},
+  {setor:'TI',         tipo:'realizado', valor:39000, mes:1, ano:2025, desc:''},
+  {setor:'Marketing',  tipo:'orcado',    valor:50000, mes:1, ano:2025, desc:''},
+  {setor:'Marketing',  tipo:'realizado', valor:53000, mes:1, ano:2025, desc:''},
+  {setor:'RH',         tipo:'orcado',    valor:18000, mes:1, ano:2025, desc:''},
+  {setor:'RH',         tipo:'realizado', valor:17500, mes:1, ano:2025, desc:''},
+  {setor:'Operações',  tipo:'orcado',    valor:88000, mes:1, ano:2025, desc:''},
+  {setor:'Operações',  tipo:'realizado', valor:91000, mes:1, ano:2025, desc:''},
+];
+
+// Persist to localStorage
+function saveData() { try { localStorage.setItem('ovr_data', JSON.stringify(data)); } catch(e){} }
+function loadData() { try { const d = localStorage.getItem('ovr_data'); if(d) data = JSON.parse(d); } catch(e){} }
+loadData();
+
+// ══════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════
+const fmt  = v => 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:0, maximumFractionDigits:0});
+const fmtK = v => v >= 1000000 ? 'R$' + (v/1000000).toFixed(1)+'M' : v>=1000 ? 'R$'+(v/1000).toFixed(0)+'k' : 'R$'+v;
+
+function getMes() { return parseInt(document.getElementById('monthSel').value); }
+function getAno() { return parseInt(document.getElementById('yearSel').value); }
+function getSearch(){ return document.getElementById('searchInput').value.trim().toLowerCase(); }
+function getSort()  { return document.getElementById('sortSel').value; }
+
+let activeTab = 'todos';
+
+function getSetores(mes, ano) {
+  let rows = data.filter(d => d.ano === ano);
+  if (mes !== -1) rows = rows.filter(d => d.mes === mes);
+  return [...new Set(rows.map(d => d.setor))].sort();
+}
+
+function sumBy(mes, ano, setor, tipo) {
+  let rows = data.filter(d => d.tipo === tipo && d.ano === ano);
+  if (mes !== -1) rows = rows.filter(d => d.mes === mes);
+  if (setor !== 'todos') rows = rows.filter(d => d.setor === setor);
+  return rows.reduce((a,b) => a + b.valor, 0);
+}
+
+// ══════════════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════════════
+let barChart=null, pieChart=null, histChart=null;
+
+function render() {
+  const mes = getMes();
+  const ano = getAno();
+  const search = getSearch();
+  let setores = getSetores(mes, ano);
+  if (search) setores = setores.filter(s => s.toLowerCase().includes(search));
+
+  renderTabs(setores, mes, ano);
+  renderKpis(mes, ano);
+  renderTable(mes, ano, setores);
+  renderCharts(mes, ano, setores);
+  renderHistChart(ano);
+}
+
+function renderTabs(setores, mes, ano) {
+  const el = document.getElementById('tabsEl');
+  const all = ['todos', ...setores];
+  el.innerHTML = all.map(s => {
+    const orc  = sumBy(mes, ano, s, 'orcado');
+    const real = sumBy(mes, ano, s, 'realizado');
+    const over = orc > 0 && real > orc;
+    const badge = over ? ' 🔴' : '';
+    const label = s === 'todos' ? 'Todos os setores' : s;
+    return `<button class="tab${activeTab===s?' active':''}" onclick="setTab('${s}')">${label}${badge}</button>`;
+  }).join('');
+}
+
+function setTab(s) { activeTab = s; render(); }
+
+function renderKpis(mes, ano) {
+  const orc  = sumBy(mes, ano, activeTab, 'orcado');
+  const real = sumBy(mes, ano, activeTab, 'realizado');
+  const diff = real - orc;
+  const pct  = orc > 0 ? (real/orc*100) : 0;
+  const eco  = orc - real;
+  const prevMes = mes === -1 ? -1 : mes - 1;
+  const prevReal = prevMes >= 0 ? sumBy(prevMes, ano, activeTab, 'realizado') : null;
+  const trend = prevReal !== null && prevReal > 0 ? ((real-prevReal)/prevReal*100).toFixed(1) : null;
+
+  document.getElementById('kpisEl').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">Total orçado</div>
+      <div class="kpi-value">${fmt(orc)}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Total realizado</div>
+      <div class="kpi-value ${real > orc ? 'danger' : 'success'}">${fmt(real)}</div>
+      ${trend !== null ? `<div class="kpi-sub">${parseFloat(trend)>=0?'▲':'▼'} ${Math.abs(trend)}% vs mês ant.</div>` : ''}
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Variação</div>
+      <div class="kpi-value ${diff > 0 ? 'danger' : 'success'}">${diff >= 0 ? '+' : ''}${fmt(diff)}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">% utilizado</div>
+      <div class="kpi-value ${pct>100?'danger':pct>85?'warn':'success'}">${pct.toFixed(1)}%</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">${eco >= 0 ? 'Economia' : 'Estouro'}</div>
+      <div class="kpi-value ${eco >= 0 ? 'success' : 'danger'}">${fmt(Math.abs(eco))}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Nº de setores</div>
+      <div class="kpi-value">${getSetores(getMes(), getAno()).length}</div>
+    </div>
+  `;
+}
+
+function statusPill(pct) {
+  if (pct <= 90)  return '<span class="pill pill-ok">Dentro</span>';
+  if (pct <= 100) return '<span class="pill pill-warn">Atenção</span>';
+  return '<span class="pill pill-over">Estourou</span>';
+}
+function barColor(pct) {
+  if (pct <= 90)  return '#1D9E75';
+  if (pct <= 100) return '#EF9F27';
+  return '#E24B4A';
+}
+
+function renderTable(mes, ano, setores) {
+  const filtered = activeTab === 'todos' ? setores : setores.filter(s => s === activeTab);
+  let rows = filtered.map(s => {
+    const orc  = sumBy(mes, ano, s, 'orcado');
+    const real = sumBy(mes, ano, s, 'realizado');
+    const diff = real - orc;
+    const pct  = orc > 0 ? (real/orc*100) : 0;
+    return { s, orc, real, diff, pct };
+  });
+
+  const sort = getSort();
+  if (sort === 'orcado_desc')  rows.sort((a,b) => b.orc - a.orc);
+  else if (sort === 'real_desc') rows.sort((a,b) => b.real - a.real);
+  else if (sort === 'var_desc')  rows.sort((a,b) => b.diff - a.diff);
+  else if (sort === 'pct_desc')  rows.sort((a,b) => b.pct - a.pct);
+  else rows.sort((a,b) => a.s.localeCompare(b.s));
+
+  const html = rows.map(({s, orc, real, diff, pct}) => {
+    const pctDisp = Math.min(pct, 130);
+    return `<tr>
+      <td style="font-weight:600">${s}</td>
+      <td>${fmt(orc)}</td>
+      <td>${fmt(real)}</td>
+      <td style="color:${diff > 0 ? 'var(--red)' : 'var(--green)'}">${diff > 0 ? '+' : ''}${fmt(diff)}</td>
+      <td>${pct.toFixed(1)}%</td>
+      <td><div class="bar-bg"><div class="bar-fill" style="width:${pctDisp.toFixed(0)}%;background:${barColor(pct)}"></div></div></td>
+      <td>${statusPill(pct)}</td>
+      <td><button class="del-btn" onclick="deleteSetor('${s}')">✕ remover</button></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="8" class="empty"><div class="empty-icon">📭</div>Nenhum dado para este período</td></tr>`;
+
+  document.getElementById('tableBody').innerHTML = html;
+}
+
+function renderCharts(mes, ano, setores) {
+  const filtered = activeTab === 'todos' ? setores : setores.filter(s => s === activeTab);
+  const orcados   = filtered.map(s => sumBy(mes, ano, s, 'orcado'));
+  const realizados = filtered.map(s => sumBy(mes, ano, s, 'realizado'));
+
+  if (barChart) barChart.destroy();
+  barChart = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels: filtered,
+      datasets: [
+        { label:'Orçado',    data: orcados,    backgroundColor:'#185FA5', borderRadius:4, barPercentage:0.6 },
+        { label:'Realizado', data: realizados, backgroundColor:'#D4537E', borderRadius:4, barPercentage:0.6 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend:{ display:false } },
+      scales: {
+        x: { grid:{ display:false }, ticks:{ font:{size:11}, color:'#888' } },
+        y: { grid:{ color:'rgba(128,128,128,0.1)' }, ticks:{ font:{size:10}, color:'#888', callback: v => fmtK(v) } }
+      }
+    }
+  });
+
+  const pieData = filtered.map((s,i) => ({ s, v: sumBy(mes, ano, s, 'realizado'), c: COLORS[i % COLORS.length] })).filter(d => d.v > 0);
+  document.getElementById('pieLegend').innerHTML = pieData.map(d => `<span><span class="leg-dot" style="background:${d.c}"></span>${d.s}</span>`).join('');
+
+  if (pieChart) pieChart.destroy();
+  pieChart = new Chart(document.getElementById('pieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: pieData.map(d => d.s),
+      datasets: [{ data: pieData.map(d => d.v), backgroundColor: pieData.map(d => d.c), borderWidth: 2, hoverOffset:6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend:{ display:false }, tooltip:{ callbacks:{ label: ctx => ' ' + fmt(ctx.raw) } } },
+      cutout: '60%'
+    }
+  });
+}
+
+function renderHistChart(ano) {
+  const label = activeTab === 'todos' ? 'todos os setores' : activeTab;
+  document.getElementById('histLabel').textContent = label;
+
+  const orcMes  = MESES.map((_,i) => sumBy(i, ano, activeTab, 'orcado'));
+  const realMes = MESES.map((_,i) => sumBy(i, ano, activeTab, 'realizado'));
+  let acc = 0;
+  const realAcc = realMes.map(v => { acc += v; return acc; });
+
+  if (histChart) histChart.destroy();
+  histChart = new Chart(document.getElementById('histChart'), {
+    data: {
+      labels: MESES.map(m => m.substring(0,3)),
+      datasets: [
+        { type:'bar',  label:'Orçado',    data: orcMes,  backgroundColor:'rgba(24,95,165,0.55)', borderRadius:4, yAxisID:'y' },
+        { type:'bar',  label:'Realizado', data: realMes, backgroundColor:'rgba(212,83,126,0.55)', borderRadius:4, yAxisID:'y' },
+        { type:'line', label:'Acum. real.',data: realAcc, borderColor:'#1D9E75', backgroundColor:'rgba(29,158,117,0.08)', tension:0.35, pointRadius:3, fill:true, yAxisID:'y2', borderWidth:2 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend:{ display:false } },
+      scales: {
+        x:  { grid:{ display:false }, ticks:{ font:{size:11}, color:'#888' } },
+        y:  { grid:{ color:'rgba(128,128,128,0.1)' }, ticks:{ font:{size:10}, color:'#888', callback: v=>fmtK(v) }, position:'left' },
+        y2: { grid:{ display:false }, ticks:{ font:{size:10}, color:'#1D9E75', callback: v=>fmtK(v) }, position:'right' }
+      }
+    }
+  });
+}
+
+// ══════════════════════════════════════════════
+//  MODAL LANÇAMENTO
+// ══════════════════════════════════════════════
+function openModal() {
+  const sel = document.getElementById('fSetor');
+  const setores = [...new Set(data.map(d => d.setor))].sort();
+  sel.innerHTML = '<option value="">— selecione —</option>' + setores.map(s => `<option value="${s}">${s}</option>`).join('');
+  document.getElementById('modalBg').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+
+function saveEntry() {
+  const setorExist = document.getElementById('fSetor').value;
+  const setorNovo  = document.getElementById('fSetorNovo').value.trim();
+  const setor = setorNovo || setorExist;
+  const tipo  = document.getElementById('fTipo').value;
+  const valor = parseFloat(document.getElementById('fValor').value);
+  const mes   = parseInt(document.getElementById('fMes').value);
+  const ano   = parseInt(document.getElementById('fAno').value);
+  const desc  = document.getElementById('fDesc').value.trim();
+  if (!setor || isNaN(valor) || valor <= 0) { toast('Preencha setor e valor corretamente.'); return; }
+  data.push({ setor, tipo, valor, mes, ano, desc });
+  saveData();
+  closeModal();
+  document.getElementById('fSetorNovo').value = '';
+  document.getElementById('fValor').value = '';
+  document.getElementById('fDesc').value = '';
+  render();
+  toast(`✅ Lançamento salvo: ${setor} — ${fmt(valor)}`);
+}
+
+// ══════════════════════════════════════════════
+//  DELETE
+// ══════════════════════════════════════════════
+function deleteSetor(s) {
+  if (!confirm(`Remover todos os lançamentos de "${s}"?`)) return;
+  data = data.filter(d => d.setor !== s);
+  if (activeTab === s) activeTab = 'todos';
+  saveData(); render();
+  toast(`🗑 Setor "${s}" removido.`);
+}
+
+// ══════════════════════════════════════════════
+//  EXPORT XLSX
+// ══════════════════════════════════════════════
+function exportXLSX() {
+  const mes = getMes();
+  const ano = getAno();
+  const setores = getSetores(mes, ano);
+
+  // Aba 1: Dados brutos
+  const raw = data.filter(d => d.ano === ano && (mes === -1 || d.mes === mes))
+    .map(d => ({ Setor: d.setor, Tipo: d.tipo === 'orcado' ? 'Orçado' : 'Realizado', Valor: d.valor, Mês: MESES[d.mes], Ano: d.ano, Descrição: d.desc || '' }));
+
+  // Aba 2: Resumo por setor
+  const resumo = setores.map(s => {
+    const orc  = sumBy(mes, ano, s, 'orcado');
+    const real = sumBy(mes, ano, s, 'realizado');
+    const diff = real - orc;
+    const pct  = orc > 0 ? +(real/orc*100).toFixed(1) : 0;
+    return { Setor:s, Orçado:orc, Realizado:real, 'Variação R$':diff, '% Utilizado':pct, Status: pct<=90?'Dentro':pct<=100?'Atenção':'Estourou' };
+  });
+
+  // Aba 3: Histórico mensal
+  const hist = MESES.map((m,i) => {
+    const orc  = sumBy(i, ano, activeTab, 'orcado');
+    const real = sumBy(i, ano, activeTab, 'realizado');
+    return { Mês:m, Orçado:orc, Realizado:real, 'Variação':real-orc };
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(raw),    'Lançamentos');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumo), 'Resumo por Setor');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hist),   'Histórico Mensal');
+
+  const filename = `orcado_realizado_${ano}${mes>-1?'_'+MESES[mes]:''}.xlsx`;
+  XLSX.writeFile(wb, filename);
+  toast('📊 Excel exportado com sucesso!');
+}
+
+// ══════════════════════════════════════════════
+//  IMPORT
+// ══════════════════════════════════════════════
+function openImport()  { document.getElementById('importBg').classList.add('open'); }
+function closeImport() { document.getElementById('importBg').classList.remove('open'); }
+
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const status = document.getElementById('importStatus');
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(ev.target.result, { type:'binary' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws);
+      let added = 0;
+      rows.forEach(r => {
+        const setor = r['setor'] || r['Setor'] || '';
+        const tipo  = (r['tipo']  || r['Tipo'] || '').toLowerCase();
+        const valor = parseFloat(r['valor'] || r['Valor'] || 0);
+        const mes   = parseInt(r['mes']   || r['Mês'] || r['Mes'] || 0);
+        const ano   = parseInt(r['ano']   || r['Ano'] || new Date().getFullYear());
+        const desc  = r['descricao'] || r['Descrição'] || r['descricao'] || '';
+        if (setor && (tipo === 'orcado' || tipo === 'realizado') && valor > 0) {
+          data.push({ setor, tipo, valor, mes: isNaN(mes)?0:mes, ano: isNaN(ano)?2025:ano, desc });
+          added++;
+        }
+      });
+      saveData(); render();
+      status.innerHTML = `<span style="color:var(--green)">✅ ${added} registros importados com sucesso!</span>`;
+      toast(`✅ ${added} registros importados!`);
+    } catch(err) {
+      status.innerHTML = `<span style="color:var(--red)">❌ Erro ao ler o arquivo. Verifique o formato.</span>`;
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// Drag and drop
+const dropArea = document.getElementById('dropArea');
+dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('drag'); });
+dropArea.addEventListener('dragleave', () => dropArea.classList.remove('drag'));
+dropArea.addEventListener('drop', e => {
+  e.preventDefault(); dropArea.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file) { document.getElementById('fileInput').files = e.dataTransfer.files; handleFile({target:{files:[file]}}); }
+});
+
+// ══════════════════════════════════════════════
+//  THEME
+// ══════════════════════════════════════════════
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', isDark ? '' : 'dark');
+  document.getElementById('themeBtn').textContent = isDark ? '🌙 Escuro' : '☀️ Claro';
+}
+
+// ══════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// Close modals on backdrop click
+document.getElementById('modalBg').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
+document.getElementById('importBg').addEventListener('click', function(e){ if(e.target===this) closeImport(); });
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
